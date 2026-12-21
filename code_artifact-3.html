@@ -1,0 +1,2704 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>開成版・巨大ベースボール 路線図マップ（時刻表・運転時刻対応）</title>
+  <style>
+    /* ==================== リセット & ベース ==================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+      overflow: hidden;
+    }
+
+    button, input {
+      font-family: inherit;
+    }
+
+    /* ==================== レイアウト ==================== */
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+    }
+
+    /* ヘッダー */
+    .app-header {
+      background-color: #0f172a;
+      color: #ffffff;
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-shrink: 0;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.2);
+      z-index: 30;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .brand-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 7px;
+      background: #e11d48;
+      border: 1.5px solid #fda4af;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transform: rotate(45deg);
+      flex-shrink: 0;
+      margin-left: 4px;
+    }
+
+    .brand-icon span {
+      transform: rotate(-45deg);
+      font-weight: 900;
+      font-size: 13px;
+      color: #ffffff;
+    }
+
+    .brand-text h1 {
+      font-size: 15.5px;
+      font-weight: 900;
+      line-height: 1.25;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .brand-pill {
+      font-size: 10px;
+      font-weight: 800;
+      background-color: #f59e0b;
+      color: #0f172a;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .brand-text p {
+      font-size: 11px;
+      color: #cbd5e1;
+      margin-top: 2px;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .btn-header {
+      background-color: #334155;
+      color: #f8fafc;
+      border: 1px solid #475569;
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: background-color 0.2s;
+    }
+
+    .btn-header:hover {
+      background-color: #475569;
+    }
+
+    /* メイン分割（デスクトップ：左SVG / 右パネル） */
+    .app-main {
+      flex: 1;
+      display: flex;
+      flex-direction: row;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    /* 左：地図エリア */
+    .map-section {
+      position: relative;
+      flex: 1;
+      background-color: #f8fafc;
+      border-right: 1px solid #cbd5e1;
+      overflow: hidden;
+      min-width: 0;
+      min-height: 0;
+    }
+
+    .map-viewport {
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    .map-viewport:active {
+      cursor: grabbing;
+    }
+
+    #transit-map {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* 地図コントロール */
+    .zoom-controls {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      background: rgba(255, 255, 255, 0.95);
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 6px;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.1);
+    }
+
+    .zoom-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      border: none;
+      background: #f1f5f9;
+      color: #1e293b;
+      font-size: 18px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background-color 0.15s;
+    }
+
+    .zoom-btn:hover {
+      background: #e2e8f0;
+    }
+
+    .zoom-btn.small-text {
+      font-size: 10px;
+    }
+
+    .zoom-divider {
+      height: 1px;
+      background: #e2e8f0;
+      margin: 2px 4px;
+    }
+
+    .map-compass {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      z-index: 20;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+    }
+
+    .compass-badge {
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 4px 10px;
+      font-size: 11px;
+      font-weight: 800;
+      color: #334155;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+    }
+
+    .map-hint {
+      background: rgba(255, 255, 255, 0.88);
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      padding: 3px 8px;
+      font-size: 10px;
+      color: #64748b;
+    }
+
+    /* ハイライト通知トースト */
+    .active-toast {
+      position: absolute;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 25;
+      background: rgba(15, 23, 42, 0.94);
+      color: #ffffff;
+      padding: 8px 14px;
+      border-radius: 999px;
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.25);
+      display: none;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+      max-width: 92%;
+    }
+
+    .active-toast.show {
+      display: flex;
+    }
+
+    .toast-badge {
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 900;
+      color: #ffffff;
+    }
+
+    .toast-clear {
+      background: transparent;
+      border: none;
+      color: #cbd5e1;
+      text-decoration: underline;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .toast-clear:hover {
+      color: #ffffff;
+    }
+
+    /* ==================== 右：サイドパネル ==================== */
+    .side-panel {
+      width: 400px;
+      max-width: 100%;
+      background-color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      min-height: 0;
+      overflow: hidden;
+      border-left: 1px solid #e2e8f0;
+    }
+
+    /* 3タブヘッダー */
+    .tab-bar {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      padding: 8px;
+      background-color: #f1f5f9;
+      border-bottom: 1px solid #cbd5e1;
+      flex-shrink: 0;
+    }
+
+    .tab-btn {
+      padding: 9px 4px;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      background: transparent;
+      color: #475569;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: all 0.18s ease;
+    }
+
+    .tab-btn:hover {
+      background-color: #e2e8f0;
+      color: #0f172a;
+    }
+
+    .tab-btn.active {
+      background-color: #0f172a;
+      color: #ffffff;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18);
+    }
+
+    /* タブコンテンツコンテナ */
+    .tab-body {
+      flex: 1;
+      overflow-y: auto;
+      min-height: 0;
+    }
+
+    .tab-panel {
+      display: none;
+    }
+
+    .tab-panel.active {
+      display: block;
+    }
+
+    /* タブ1：塁（4拠点） */
+    .base-hero {
+      background: #0f172a;
+      color: #ffffff;
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .base-hero-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .base-diamond-badge {
+      width: 28px;
+      height: 28px;
+      border-radius: 5px;
+      background: #e11d48;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transform: rotate(45deg);
+      flex-shrink: 0;
+    }
+
+    .base-diamond-badge span {
+      transform: rotate(-45deg);
+      font-size: 11px;
+      font-weight: 900;
+      color: #ffffff;
+    }
+
+    .base-hero h2 {
+      font-size: 15px;
+      font-weight: 900;
+    }
+
+    .base-hero-tag {
+      font-size: 10px;
+      font-weight: 700;
+      background: rgba(255, 255, 255, 0.18);
+      padding: 3px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .panel-pad {
+      padding: 14px 16px;
+    }
+
+    .base-switcher {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+
+    .base-quick-btn {
+      padding: 7px 4px;
+      border-radius: 8px;
+      border: 1.5px solid #e2e8f0;
+      background: #f8fafc;
+      color: #475569;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .base-quick-btn:hover {
+      background: #e2e8f0;
+    }
+
+    .base-quick-btn.active {
+      border-color: #e11d48;
+      background: #fff1f2;
+      color: #be123c;
+    }
+
+    .info-block {
+      margin-bottom: 12px;
+    }
+
+    .info-label {
+      display: block;
+      font-size: 10px;
+      font-weight: 800;
+      color: #64748b;
+      letter-spacing: 0.04em;
+      margin-bottom: 3px;
+    }
+
+    .info-value {
+      font-size: 12.5px;
+      color: #1e293b;
+      line-height: 1.5;
+    }
+
+    .info-value.strong {
+      font-weight: 700;
+    }
+
+    .btn-goto-timetable {
+      width: 100%;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      border-radius: 9px;
+      border: 1.5px solid #2563eb;
+      background: #eff6ff;
+      color: #1d4ed8;
+      font-size: 12.5px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.15s;
+    }
+
+    .btn-goto-timetable:hover {
+      background: #2563eb;
+      color: #ffffff;
+    }
+
+    .note-box {
+      background: #fffbeb;
+      border: 1px solid #fcd34d;
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 14px;
+    }
+
+    .note-box-title {
+      font-size: 11px;
+      font-weight: 800;
+      color: #92400e;
+      margin-bottom: 4px;
+    }
+
+    .note-box p {
+      font-size: 11.5px;
+      color: #451a03;
+      line-height: 1.5;
+    }
+
+    .base-card-list {
+      border-top: 1px solid #e2e8f0;
+      padding-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .base-list-item {
+      width: 100%;
+      text-align: left;
+      padding: 9px 10px;
+      border-radius: 8px;
+      border: 1px solid #e2e8f0;
+      background: #ffffff;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      transition: all 0.15s;
+    }
+
+    .base-list-item:hover {
+      border-color: #fda4af;
+      background: #fff1f2;
+    }
+
+    .base-list-item.active {
+      border-color: #e11d48;
+      background: #fff1f2;
+    }
+
+    .base-list-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .base-mini-badge {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      background: #e11d48;
+      color: #ffffff;
+      font-size: 10px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .base-list-title {
+      font-size: 12px;
+      font-weight: 800;
+      color: #0f172a;
+    }
+
+    .base-list-sub {
+      font-size: 10.5px;
+      color: #64748b;
+    }
+
+    /* タブ2：乗り換え駅 */
+    .station-detail-card {
+      background: #eff6ff;
+      border-bottom: 1px solid #bfdbfe;
+      padding: 14px 16px;
+    }
+
+    .station-detail-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .st-eyebrow {
+      font-size: 10px;
+      font-weight: 800;
+      color: #2563eb;
+      letter-spacing: 0.04em;
+    }
+
+    .st-name {
+      font-size: 16px;
+      font-weight: 900;
+      color: #0f172a;
+      margin-top: 2px;
+    }
+
+    .st-near-pill {
+      display: none;
+      background: #e11d48;
+      color: #ffffff;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 999px;
+      flex-shrink: 0;
+    }
+
+    .st-near-pill.show {
+      display: inline-block;
+    }
+
+    .st-detail-body {
+      display: none;
+      margin-top: 10px;
+    }
+
+    .st-detail-body.show {
+      display: block;
+    }
+
+    .badge-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 4px;
+    }
+
+    .line-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px 3px 4px;
+      border-radius: 999px;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      font-size: 11px;
+      font-weight: 700;
+      color: #1e293b;
+    }
+
+    .line-dot {
+      width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      color: #ffffff;
+      font-size: 9px;
+      font-weight: 900;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .bus-chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 8px;
+      border-radius: 999px;
+      color: #ffffff;
+      font-size: 10.5px;
+      font-weight: 800;
+    }
+
+    .transfer-box {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 9px 10px;
+      margin-top: 10px;
+      font-size: 11.5px;
+      color: #334155;
+      line-height: 1.5;
+    }
+
+    .transfer-box strong {
+      display: block;
+      font-size: 10.5px;
+      color: #475569;
+      margin-bottom: 2px;
+    }
+
+    .base-access-box {
+      display: none;
+      background: #fff1f2;
+      border: 1px solid #fda4af;
+      border-radius: 8px;
+      padding: 8px 10px;
+      margin-top: 8px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #9f1239;
+    }
+
+    .base-access-box.show {
+      display: block;
+    }
+
+    .rule10-box {
+      background: #fef3c7;
+      border: 1px solid #f59e0b;
+      border-radius: 8px;
+      padding: 8px 10px;
+      margin-top: 8px;
+      font-size: 10.5px;
+      font-weight: 800;
+      color: #78350f;
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+      line-height: 1.4;
+    }
+
+    /* ==================== 【新規】時刻表・運転時刻セクション ==================== */
+    .timetable-section {
+      margin-top: 12px;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 12px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+    }
+
+    .tt-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+
+    .tt-title {
+      font-size: 12.5px;
+      font-weight: 900;
+      color: #0f172a;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .daytype-toggle {
+      display: inline-flex;
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      border-radius: 999px;
+      padding: 2px;
+    }
+
+    .daytype-btn {
+      border: none;
+      background: transparent;
+      color: #475569;
+      font-size: 10.5px;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .daytype-btn.active {
+      background: #0f172a;
+      color: #ffffff;
+    }
+
+    .time-control-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 7px 9px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+
+    .time-control-bar label {
+      font-size: 10.5px;
+      font-weight: 800;
+      color: #475569;
+    }
+
+    .time-input {
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 3px 6px;
+      font-size: 12px;
+      font-weight: 800;
+      color: #0f172a;
+      background: #ffffff;
+      cursor: pointer;
+    }
+
+    .btn-now {
+      margin-left: auto;
+      border: 1px solid #2563eb;
+      background: #ffffff;
+      color: #2563eb;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 4px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .btn-now:hover {
+      background: #2563eb;
+      color: #ffffff;
+    }
+
+    .tt-card-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .tt-card {
+      border: 1px solid #e2e8f0;
+      border-radius: 9px;
+      padding: 9px 10px;
+      background: #f8fafc;
+    }
+
+    .tt-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 5px;
+    }
+
+    .tt-line-info {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .tt-line-name {
+      font-size: 12px;
+      font-weight: 900;
+      color: #0f172a;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .tt-dir {
+      font-size: 10px;
+      color: #64748b;
+      font-weight: 700;
+    }
+
+    .tt-next-badge {
+      font-size: 10px;
+      font-weight: 800;
+      background: #dbeafe;
+      color: #1e40af;
+      padding: 2px 7px;
+      border-radius: 999px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .tt-next-badge.out {
+      background: #e2e8f0;
+      color: #475569;
+    }
+
+    .tt-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 10px;
+      font-size: 10.5px;
+      color: #334155;
+      margin-bottom: 6px;
+    }
+
+    .tt-meta span strong {
+      color: #0f172a;
+    }
+
+    .tt-next-times {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      padding: 5px 8px;
+      margin-bottom: 7px;
+      font-size: 11px;
+    }
+
+    .tt-next-label {
+      font-size: 9.5px;
+      font-weight: 800;
+      color: #64748b;
+      white-space: nowrap;
+    }
+
+    .tt-times-list {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11.5px;
+      font-weight: 800;
+      color: #0f172a;
+      letter-spacing: 0.02em;
+    }
+
+    .tt-card-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .btn-open-modal {
+      flex: 1;
+      border: 1px solid #0f172a;
+      background: #0f172a;
+      color: #ffffff;
+      border-radius: 6px;
+      padding: 6px 8px;
+      font-size: 10.5px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: background-color 0.15s;
+    }
+
+    .btn-open-modal:hover {
+      background: #1e293b;
+    }
+
+    .btn-official-link {
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #2563eb;
+      border-radius: 6px;
+      padding: 6px 9px;
+      font-size: 10.5px;
+      font-weight: 800;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      transition: background-color 0.15s;
+    }
+
+    .btn-official-link:hover {
+      background: #eff6ff;
+      border-color: #93c5fd;
+    }
+
+    .tt-disclaimer {
+      margin-top: 8px;
+      font-size: 10px;
+      color: #64748b;
+      line-height: 1.4;
+    }
+
+    /* 検索・駅リスト */
+    .search-bar {
+      padding: 10px 14px;
+      background: #ffffff;
+      border-bottom: 1px solid #e2e8f0;
+      position: sticky;
+      top: 0;
+      z-index: 5;
+    }
+
+    .search-input {
+      width: 100%;
+      padding: 8px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 12px;
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    .search-input:focus {
+      border-color: #2563eb;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+    }
+
+    .station-list-item {
+      width: 100%;
+      text-align: left;
+      padding: 10px 16px;
+      border: none;
+      border-bottom: 1px solid #f1f5f9;
+      background: #ffffff;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      transition: background-color 0.15s;
+    }
+
+    .station-list-item:hover {
+      background-color: #f8fafc;
+    }
+
+    .station-list-item.active {
+      background-color: #eff6ff;
+      border-left: 4px solid #2563eb;
+      padding-left: 12px;
+    }
+
+    .st-list-name {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: #0f172a;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .st-list-tag {
+      font-size: 9px;
+      font-weight: 800;
+      background: #ffe4e6;
+      color: #be123c;
+      padding: 1px 6px;
+      border-radius: 4px;
+    }
+
+    .st-mini-dots {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 3px;
+      margin-top: 4px;
+    }
+
+    .st-mini-dot {
+      width: 16px;
+      height: 16px;
+      border-radius: 999px;
+      color: #ffffff;
+      font-size: 8px;
+      font-weight: 900;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* タブ3：路線フィルター */
+    .filter-section {
+      padding: 14px 16px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    .filter-title {
+      font-size: 12px;
+      font-weight: 900;
+      color: #1e293b;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .toggle-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+    }
+
+    .toggle-card {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #1e293b;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .toggle-card.full {
+      grid-column: span 2;
+      background: #fff1f2;
+      border-color: #fda4af;
+      color: #9f1239;
+    }
+
+    .toggle-card input {
+      width: 15px;
+      height: 15px;
+      cursor: pointer;
+      accent-color: #0f172a;
+    }
+
+    .toggle-card.full input {
+      accent-color: #e11d48;
+    }
+
+    .line-group-label {
+      font-size: 10.5px;
+      font-weight: 800;
+      color: #64748b;
+      margin: 12px 0 6px;
+    }
+
+    .line-badge-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .line-filter-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px 4px 5px;
+      border-radius: 999px;
+      border: 1.5px solid #e2e8f0;
+      background: #ffffff;
+      font-size: 11px;
+      font-weight: 700;
+      color: #1e293b;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .line-filter-btn:hover {
+      border-color: #94a3b8;
+    }
+
+    .line-filter-btn.selected {
+      border-color: #0f172a;
+      background: #f1f5f9;
+      box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.15);
+    }
+
+    .line-filter-btn.dimmed {
+      opacity: 0.4;
+    }
+
+    .btn-link {
+      background: none;
+      border: none;
+      color: #2563eb;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      text-decoration: underline;
+    }
+
+    .btn-reset-full {
+      width: 100%;
+      margin-top: 14px;
+      padding: 9px 12px;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      background: #0f172a;
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: background-color 0.15s;
+    }
+
+    .btn-reset-full:hover {
+      background: #1e293b;
+    }
+
+    /* ==================== 時間帯別時刻表モーダル ==================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.62);
+      z-index: 100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-dialog {
+      background: #ffffff;
+      width: 100%;
+      max-width: 560px;
+      max-height: 88vh;
+      border-radius: 14px;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.35);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .modal-header {
+      background: #0f172a;
+      color: #ffffff;
+      padding: 14px 16px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .modal-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .modal-line-badge {
+      min-width: 34px;
+      height: 34px;
+      padding: 0 6px;
+      border-radius: 8px;
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .modal-header h3 {
+      font-size: 15px;
+      font-weight: 900;
+      line-height: 1.25;
+    }
+
+    .modal-sub {
+      font-size: 11px;
+      color: #cbd5e1;
+      margin-top: 2px;
+    }
+
+    .modal-close {
+      background: rgba(255, 255, 255, 0.14);
+      border: none;
+      color: #ffffff;
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .modal-close:hover {
+      background: rgba(255, 255, 255, 0.28);
+    }
+
+    .modal-toolbar {
+      padding: 10px 16px;
+      background: #f8fafc;
+      border-bottom: 1px solid #e2e8f0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+
+    .modal-body {
+      padding: 12px 16px;
+      overflow-y: auto;
+      flex: 1;
+    }
+
+    .modal-notice {
+      background: #fffbeb;
+      border: 1px solid #fcd34d;
+      color: #78350f;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1.45;
+      margin-bottom: 10px;
+    }
+
+    .tt-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    .tt-table tr {
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    .tt-table tr.current-hour {
+      background: #eff6ff;
+    }
+
+    .tt-table tr.current-hour th {
+      background: #2563eb;
+      color: #ffffff;
+    }
+
+    .tt-table th {
+      width: 52px;
+      padding: 7px 6px;
+      text-align: center;
+      font-weight: 900;
+      background: #f1f5f9;
+      color: #334155;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      border-right: 1px solid #cbd5e1;
+      vertical-align: middle;
+    }
+
+    .tt-table td {
+      padding: 7px 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-weight: 700;
+      color: #0f172a;
+      line-height: 1.6;
+      letter-spacing: 0.04em;
+    }
+
+    .tt-min-item {
+      display: inline-block;
+      margin-right: 8px;
+    }
+
+    .tt-min-item.next-dep {
+      background: #dbeafe;
+      color: #1d4ed8;
+      border-radius: 4px;
+      padding: 0 3px;
+      font-weight: 900;
+    }
+
+    .modal-footer {
+      padding: 10px 16px;
+      border-top: 1px solid #e2e8f0;
+      background: #f8fafc;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    /* ==================== SVG スタイル ==================== */
+    .transit-line {
+      cursor: pointer;
+      transition: opacity 0.22s ease, stroke-width 0.22s ease;
+    }
+
+    .transit-line.dimmed {
+      opacity: 0.12;
+    }
+
+    .transit-line.highlighted {
+      opacity: 1 !important;
+      stroke-width: 10px !important;
+    }
+
+    .bus-line.highlighted {
+      opacity: 1 !important;
+      stroke-width: 7px !important;
+    }
+
+    .layer-hidden {
+      display: none !important;
+    }
+
+    .diamond-route {
+      stroke-dasharray: 14 10;
+      animation: dashFlow 2.6s linear infinite;
+    }
+
+    @keyframes dashFlow {
+      to {
+        stroke-dashoffset: -48;
+      }
+    }
+
+    .station-node {
+      cursor: pointer;
+    }
+
+    .station-node circle.outer {
+      transition: transform 0.18s ease, stroke-width 0.18s ease;
+    }
+
+    .station-node:hover circle.outer,
+    .station-node.active circle.outer {
+      stroke: #2563eb;
+      stroke-width: 3.5px;
+    }
+
+    .base-pin {
+      cursor: pointer;
+    }
+
+    .base-pin-diamond {
+      transition: transform 0.18s ease, fill 0.18s ease;
+    }
+
+    .base-pin:hover .base-pin-diamond,
+    .base-pin.active .base-pin-diamond {
+      fill: #be123c;
+    }
+
+    .pulse-ring {
+      animation: pulseRing 1.7s ease-out infinite;
+      transform-origin: 0px 0px;
+    }
+
+    @keyframes pulseRing {
+      0% {
+        transform: scale(0.85);
+        opacity: 0.95;
+      }
+      100% {
+        transform: scale(2.25);
+        opacity: 0;
+      }
+    }
+
+    /* ==================== モバイル対応 ==================== */
+    @media (max-width: 900px) {
+      .app-main {
+        flex-direction: column;
+      }
+      .map-section {
+        flex: none;
+        height: 44vh;
+        border-right: none;
+        border-bottom: 1px solid #cbd5e1;
+      }
+      .side-panel {
+        width: 100%;
+        flex: 1;
+        border-left: none;
+      }
+      .map-hint {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- ヘッダー -->
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-icon"><span>開</span></div>
+        <div class="brand-text">
+          <h1>
+            開成版・巨大ベースボール 路線図
+            <span class="brand-pill">時刻表・運転時刻対応</span>
+          </h1>
+          <p>東京フリーきっぷ (1,720円) 対象：JR・東京メトロ9路線・都営地下鉄4路線・主要都営バス</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="btn-reset-all" class="btn-header" type="button">↺ すべて表示</button>
+      </div>
+    </header>
+
+    <!-- メイン -->
+    <main class="app-main">
+      <!-- 左側：インタラクティブSVG路線図 -->
+      <section class="map-section">
+        <!-- ズームボタン -->
+        <div class="zoom-controls">
+          <button id="btn-zoom-in" class="zoom-btn" type="button" title="拡大">＋</button>
+          <button id="btn-zoom-out" class="zoom-btn" type="button" title="縮小">−</button>
+          <div class="zoom-divider"></div>
+          <button id="btn-zoom-reset" class="zoom-btn small-text" type="button" title="表示をリセット">100%</button>
+        </div>
+
+        <!-- 方位・操作ヒント -->
+        <div class="map-compass">
+          <div class="compass-badge">
+            <span style="color:#e11d48;">▲</span> 北 (N)
+          </div>
+          <div class="map-hint">ドラッグで移動 ／ ホイールで拡大縮小</div>
+        </div>
+
+        <!-- 強調表示トースト -->
+        <div id="active-toast" class="active-toast">
+          <span id="toast-badge" class="toast-badge"></span>
+          <span id="toast-text"></span>
+          <button id="btn-toast-clear" class="toast-clear" type="button">解除</button>
+        </div>
+
+        <!-- SVG ビューポート -->
+        <div id="map-viewport" class="map-viewport">
+          <svg id="transit-map" viewBox="0 0 1200 1000" role="img" aria-label="開成版・巨大ベースボール 路線図">
+            <defs>
+              <pattern id="bg-grid" width="50" height="50" patternUnits="userSpaceOnUse">
+                <path d="M 50 0 L 0 0 0 50" fill="none" stroke="#e2e8f0" stroke-width="0.9"/>
+              </pattern>
+              <filter id="label-halo" x="-20%" y="-20%" width="140%" height="140%">
+                <feMorphology operator="dilate" radius="2.4" in="SourceAlpha" result="thick"/>
+                <feFlood flood-color="#ffffff" flood-opacity="0.94" result="white"/>
+                <feComposite in="white" in2="thick" operator="in" result="halo"/>
+                <feMerge>
+                  <feMergeNode in="halo"/>
+                  <feMergeNode in="SourceGraphic"/>
+                </feMerge>
+              </filter>
+            </defs>
+
+            <g id="map-camera">
+              <!-- 背景 -->
+              <rect width="1200" height="1000" fill="#fcfcfd"/>
+              <rect width="1200" height="1000" fill="url(#bg-grid)" opacity="0.65"/>
+
+              <!-- 東京湾・隅田川 -->
+              <path d="M 940 1000 L 940 780 C 940 720, 1020 690, 1100 680 L 1200 660 L 1200 1000 Z" fill="#e0f2fe" opacity="0.75"/>
+              <path d="M 990 0 Q 1000 220, 945 430 T 880 780" fill="none" stroke="#bae6fd" stroke-width="24" stroke-linecap="round" opacity="0.55"/>
+              <text x="1080" y="885" font-size="18" font-weight="900" fill="#7dd3fc" text-anchor="middle" letter-spacing="6">東京湾</text>
+
+              <!-- 皇居 -->
+              <polygon points="590,460 680,445 715,505 675,570 595,555" fill="#dcfce7" stroke="#86efac" stroke-width="2"/>
+              <text x="650" y="513" font-size="13" font-weight="800" fill="#15803d" text-anchor="middle">皇居</text>
+
+              <!-- 代々木公園 -->
+              <ellipse cx="275" cy="600" rx="34" ry="23" fill="#dcfce7" stroke="#bbf7d0" stroke-width="1.5" opacity="0.85"/>
+              <text x="275" y="604" font-size="9" font-weight="700" fill="#16a34a" text-anchor="middle">代々木公園</text>
+
+              <!-- 1. JR線レイヤー -->
+              <g id="layer-jr" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                <path class="transit-line" data-line="keihin" stroke="#00b2e5" stroke-width="6"
+                  d="M 740 20 L 740 100 L 790 155 L 845 215 L 845 340 L 845 430 L 845 520 L 810 610 L 765 690 L 720 770 L 660 850 L 635 980"/>
+                <path class="transit-line" data-line="yamanote" stroke="#80c241" stroke-width="7.5"
+                  d="M 725 110 L 580 110 L 440 110 L 340 145 L 265 220 L 235 330 L 235 450 L 245 570 L 285 660 L 385 750 L 500 815 L 645 850 L 705 770 L 750 690 L 795 610 L 830 520 L 830 430 L 830 340 L 830 215 L 775 155 Z"/>
+              </g>
+
+              <!-- 2. 東京メトロ（全9路線）レイヤー -->
+              <g id="layer-metro" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                <path class="transit-line" data-line="fukutoshin" stroke="#9c5e31" stroke-width="5.5"
+                  d="M 290 50 L 340 145 L 320 270 L 300 370 L 280 460 L 265 570 L 285 660 L 220 790"/>
+                <path class="transit-line" data-line="namboku" stroke="#00ac9b" stroke-width="5.5"
+                  d="M 580 25 L 580 110 L 585 200 L 575 280 L 520 355 L 495 435 L 525 510 L 535 585 L 515 665 L 485 740 L 420 805 L 410 920"/>
+                <path class="transit-line" data-line="yurakucho" stroke="#c1a470" stroke-width="5.5"
+                  d="M 240 100 L 340 145 L 425 220 L 520 355 L 495 435 L 525 510 L 620 565 L 750 565 L 860 610 L 1010 740"/>
+                <path class="transit-line" data-line="tozai" stroke="#009bbf" stroke-width="5.5"
+                  d="M 100 320 L 245 310 L 420 325 L 520 355 L 605 390 L 725 460 L 820 490 L 960 530 L 1120 540"/>
+                <path class="transit-line" data-line="hanzomon" stroke="#8f76d6" stroke-width="5.5"
+                  d="M 170 730 L 285 660 L 350 620 L 440 570 L 525 510 L 605 390 L 675 375 L 725 460 L 855 460 L 1000 390 L 1120 340"/>
+                <path class="transit-line" data-line="hibiya" stroke="#94a3b8" stroke-width="5.5"
+                  d="M 330 850 L 385 750 L 470 675 L 590 610 L 720 575 L 785 570 L 885 535 L 910 385 L 830 280 L 830 215 L 950 110 L 1060 40"/>
+                <path class="transit-line" data-line="chiyoda" stroke="#00bb85" stroke-width="6"
+                  d="M 880 25 L 725 110 L 705 215 L 710 365 L 725 460 L 660 580 L 560 615 L 440 605 L 350 620 L 210 680"/>
+                <path class="transit-line" data-line="marunouchi" stroke="#f62e36" stroke-width="6"
+                  d="M 340 145 L 475 180 L 615 265 L 710 365 L 735 395 L 795 495 L 785 570 L 660 580 L 560 555 L 405 495 L 245 450 L 90 450"/>
+                <path class="transit-line" data-line="ginza" stroke="#ff9500" stroke-width="6"
+                  d="M 995 190 L 830 215 L 810 320 L 785 395 L 785 570 L 750 625 L 620 590 L 560 555 L 440 570 L 390 600 L 350 620 L 285 660"/>
+              </g>
+
+              <!-- 3. 都営地下鉄（全4路線）レイヤー -->
+              <g id="layer-toei" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                <path class="transit-line" data-line="asakusa" stroke="#e85298" stroke-width="5.5"
+                  d="M 480 960 L 530 885 L 610 810 L 675 760 L 750 690 L 750 625 L 825 570 L 885 490 L 930 370 L 995 190 L 1060 120"/>
+                <path class="transit-line" data-line="mita" stroke="#0079c2" stroke-width="5.5"
+                  d="M 470 25 L 460 110 L 510 215 L 595 270 L 655 320 L 675 375 L 725 460 L 715 585 L 675 760 L 590 795 L 420 805 L 410 920"/>
+                <path class="transit-line" data-line="shinjuku" stroke="#6cbb5a" stroke-width="5.5"
+                  d="M 90 470 L 245 450 L 385 440 L 495 435 L 605 390 L 675 375 L 745 385 L 860 365 L 1020 385 L 1140 410"/>
+                <path class="transit-line" data-line="oedo" stroke="#b6007a" stroke-width="5.5"
+                  d="M 245 420 L 395 415 L 520 355 L 635 280 L 785 280 L 915 325 L 950 480 L 865 650 L 750 690 L 620 695 L 515 665 L 440 570 L 330 515 L 245 450"/>
+              </g>
+
+              <!-- 4. 主要都営バス（7系統・破線）レイヤー -->
+              <g id="layer-bus" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="9 6">
+                <path class="transit-line bus-line" data-line="bus_shina97" stroke="#ea580c" stroke-width="4"
+                  d="M 230 465 Q 320 550, 395 605 T 535 760 L 645 850"/>
+                <path class="transit-line bus-line" data-line="bus_cha51" stroke="#0d9488" stroke-width="4"
+                  d="M 580 120 Q 615 240, 710 350 L 820 335"/>
+                <path class="transit-line bus-line" data-line="bus_higashi43" stroke="#2563eb" stroke-width="4"
+                  d="M 730 115 Q 670 200, 625 265 T 715 365 L 825 495"/>
+                <path class="transit-line bus-line" data-line="bus_to01" stroke="#7c3aed" stroke-width="4"
+                  d="M 285 660 Q 395 685, 470 675 Q 615 655, 750 625"/>
+                <path class="transit-line bus-line" data-line="bus_to02" stroke="#16a34a" stroke-width="4"
+                  d="M 460 115 Q 540 210, 635 280 L 795 270 L 945 295"/>
+                <path class="transit-line bus-line" data-line="bus_kuro77" stroke="#b45309" stroke-width="4"
+                  d="M 420 805 Q 430 715, 470 675 Q 450 615, 440 570 L 340 495"/>
+                <path class="transit-line bus-line" data-line="bus_tan96" stroke="#db2777" stroke-width="4"
+                  d="M 480 915 L 620 845 Q 555 765, 470 675"/>
+              </g>
+
+              <!-- 5. 塁間ルート（ダイヤモンド） -->
+              <g id="layer-diamond">
+                <polygon class="diamond-route"
+                  points="725,110 390,600 645,850 735,385"
+                  fill="rgba(225, 29, 72, 0.05)"
+                  stroke="#e11d48"
+                  stroke-width="4.5"
+                  stroke-linejoin="round"/>
+                <g font-size="11" font-weight="900" fill="#be123c" text-anchor="middle">
+                  <rect x="512" y="330" width="76" height="22" rx="11" fill="#ffffff" stroke="#fda4af" stroke-width="1.5"/>
+                  <text x="550" y="345">H → 1塁</text>
+                  <rect x="462" y="720" width="82" height="22" rx="11" fill="#ffffff" stroke="#fda4af" stroke-width="1.5"/>
+                  <text x="503" y="735">1塁 → 2塁</text>
+                  <rect x="678" y="605" width="82" height="22" rx="11" fill="#ffffff" stroke="#fda4af" stroke-width="1.5"/>
+                  <text x="719" y="620">2塁 → 3塁</text>
+                  <rect x="742" y="220" width="76" height="22" rx="11" fill="#ffffff" stroke="#fda4af" stroke-width="1.5"/>
+                  <text x="780" y="235">3塁 → H</text>
+                </g>
+              </g>
+
+              <!-- 6. 主要乗り換え駅レイヤー（JSで描画） -->
+              <g id="layer-stations" filter="url(#label-halo)"></g>
+
+              <!-- 7. 選択駅・選択塁パルスリング -->
+              <g id="selected-pulse-ring" style="display:none; pointer-events:none;">
+                <circle class="pulse-ring" cx="0" cy="0" r="14" fill="none" stroke="#2563eb" stroke-width="3.5"/>
+                <circle cx="0" cy="0" r="13" fill="none" stroke="#2563eb" stroke-width="2.5" stroke-dasharray="4 3"/>
+              </g>
+
+              <!-- 8. 4つの塁ピン（JSで描画） -->
+              <g id="layer-bases"></g>
+            </g>
+          </svg>
+        </div>
+      </section>
+
+      <!-- 右側：3タブサイドパネル -->
+      <aside class="side-panel">
+        <!-- タブバー -->
+        <div class="tab-bar" role="tablist">
+          <button type="button" class="tab-btn active" data-tab="bases" role="tab" aria-selected="true">◆ 塁（4拠点）</button>
+          <button type="button" class="tab-btn" data-tab="stations" role="tab" aria-selected="false">⇄ 乗り換え駅</button>
+          <button type="button" class="tab-btn" data-tab="filters" role="tab" aria-selected="false">☰ 路線フィルター</button>
+        </div>
+
+        <!-- タブコンテンツ -->
+        <div class="tab-body">
+          <!-- タブ1：塁（4拠点） -->
+          <div id="tab-panel-bases" class="tab-panel active" role="tabpanel">
+            <div class="base-hero">
+              <div class="base-hero-left">
+                <div class="base-diamond-badge"><span id="detail-badge">H</span></div>
+                <h2 id="detail-title">ホーム：開成学園</h2>
+              </div>
+              <span class="base-hero-tag">選択中の塁</span>
+            </div>
+
+            <div class="panel-pad">
+              <div class="base-switcher">
+                <button type="button" class="base-quick-btn active" data-base="home">H 開成</button>
+                <button type="button" class="base-quick-btn" data-base="first">1B 青山</button>
+                <button type="button" class="base-quick-btn" data-base="second">2B 品川</button>
+                <button type="button" class="base-quick-btn" data-base="third">3B 淡路</button>
+              </div>
+
+              <button id="btn-base-timetable" type="button" class="btn-goto-timetable">
+                🕒 最寄り駅の時刻表を見る
+              </button>
+
+              <div class="info-block">
+                <span class="info-label">住所・場所</span>
+                <p id="detail-address" class="info-value strong"></p>
+              </div>
+
+              <div class="info-block">
+                <span class="info-label">最寄り駅・地下鉄路線</span>
+                <p id="detail-station" class="info-value"></p>
+              </div>
+
+              <div class="info-block">
+                <span class="info-label">接続する主要都営バス</span>
+                <p id="detail-bus" class="info-value"></p>
+              </div>
+
+              <div class="note-box">
+                <div class="note-box-title">⚠️ ルールブック注意事項</div>
+                <p id="detail-notes"></p>
+              </div>
+
+              <div id="base-card-list" class="base-card-list"></div>
+            </div>
+          </div>
+
+          <!-- タブ2：乗り換え駅 -->
+          <div id="tab-panel-stations" class="tab-panel" role="tabpanel">
+            <div class="station-detail-card">
+              <div class="station-detail-top">
+                <div>
+                  <span class="st-eyebrow">選択中の乗り換え駅</span>
+                  <h2 id="st-detail-name" class="st-name">駅をクリックして詳細を表示</h2>
+                </div>
+                <span id="st-detail-near" class="st-near-pill"></span>
+              </div>
+
+              <div id="st-detail-body" class="st-detail-body">
+                <div class="info-block" style="margin-bottom:8px;">
+                  <span class="info-label">接続路線</span>
+                  <div id="st-detail-lines" class="badge-wrap"></div>
+                </div>
+                <div id="st-detail-bus-wrap" class="info-block" style="margin-bottom:4px;">
+                  <span class="info-label">接続する主要都営バス</span>
+                  <div id="st-detail-buses" class="badge-wrap"></div>
+                </div>
+                <div class="transfer-box">
+                  <strong>⇄ 乗換案内・改札情報</strong>
+                  <span id="st-detail-transfer"></span>
+                </div>
+                <div id="st-detail-base-box" class="base-access-box"></div>
+                <div class="rule10-box">
+                  <span>🚫</span>
+                  <span>ルールブック第10条：駅の中、電車の中および改札の中では、絶対に走ってはならない。</span>
+                </div>
+
+                <!-- 【新規】時刻表・運転時刻セクション -->
+                <div class="timetable-section">
+                  <div class="tt-header">
+                    <span class="tt-title">🕒 時刻表・運転時刻（目安＆公式）</span>
+                    <div class="daytype-toggle" role="group" aria-label="ダイヤ切替">
+                      <button type="button" class="daytype-btn active" data-daytype="weekday">平日</button>
+                      <button type="button" class="daytype-btn" data-daytype="holiday">土休日</button>
+                    </div>
+                  </div>
+
+                  <div class="time-control-bar">
+                    <label for="sim-time-input">基準時刻:</label>
+                    <input id="sim-time-input" class="time-input" type="time" value="14:00">
+                    <button id="btn-set-now" class="btn-now" type="button">現在時刻に合わせる</button>
+                  </div>
+
+                  <div id="tt-card-list" class="tt-card-list"></div>
+
+                  <p class="tt-disclaimer">
+                    ※表示は標準的な運転間隔に基づく目安です。試合当日・リアルタイムの正確な時刻や遅延は各「公式 ↗」リンクよりご確認ください。
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div class="search-bar">
+              <input id="station-search" class="search-input" type="text" placeholder="駅名・路線名で検索（例：大手町、銀座線）">
+            </div>
+
+            <div id="station-list"></div>
+          </div>
+
+          <!-- タブ3：路線フィルター -->
+          <div id="tab-panel-filters" class="tab-panel" role="tabpanel">
+            <div class="filter-section">
+              <div class="filter-title">
+                <span>レイヤー表示切替</span>
+                <span style="font-size:10px; color:#64748b; font-weight:700;">ON / OFF</span>
+              </div>
+              <div class="toggle-grid">
+                <label class="toggle-card">
+                  <input type="checkbox" class="cat-toggle" data-layer="layer-jr" checked>
+                  <span>JR・山手線</span>
+                </label>
+                <label class="toggle-card">
+                  <input type="checkbox" class="cat-toggle" data-layer="layer-metro" checked>
+                  <span>東京メトロ (9)</span>
+                </label>
+                <label class="toggle-card">
+                  <input type="checkbox" class="cat-toggle" data-layer="layer-toei" checked>
+                  <span>都営地下鉄 (4)</span>
+                </label>
+                <label class="toggle-card">
+                  <input type="checkbox" class="cat-toggle" data-layer="layer-bus" checked>
+                  <span>主要都営バス (7)</span>
+                </label>
+                <label class="toggle-card full">
+                  <input type="checkbox" class="cat-toggle" data-layer="layer-diamond" checked>
+                  <span>塁間ルート（ホーム→1塁→2塁→3塁→ホーム）</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="filter-section" style="border-bottom:none;">
+              <div class="filter-title">
+                <span>個別路線ハイライト</span>
+                <button id="btn-clear-line" class="btn-link" type="button">解除</button>
+              </div>
+
+              <div class="line-group-label">JR東日本</div>
+              <div id="badges-jr" class="line-badge-grid"></div>
+
+              <div class="line-group-label">東京メトロ（全9路線）</div>
+              <div id="badges-metro" class="line-badge-grid"></div>
+
+              <div class="line-group-label">都営地下鉄（全4路線）</div>
+              <div id="badges-toei" class="line-badge-grid"></div>
+
+              <div class="line-group-label">主要都営バス（7系統・破線）</div>
+              <div id="badges-bus" class="line-badge-grid"></div>
+
+              <button id="btn-reset-filters" class="btn-reset-full" type="button">すべて表示／リセット</button>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- 時間帯別時刻表モーダル -->
+  <div id="timetable-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <div id="modal-line-badge" class="modal-line-badge">JY</div>
+          <div>
+            <h3 id="modal-title">駅名・路線名</h3>
+            <div id="modal-sub" class="modal-sub">方面・始発/終電</div>
+          </div>
+        </div>
+        <button id="btn-modal-close" class="modal-close" type="button" aria-label="閉じる">✕</button>
+      </div>
+
+      <div class="modal-toolbar">
+        <div class="daytype-toggle" role="group" aria-label="モーダル内ダイヤ切替">
+          <button type="button" class="daytype-btn modal-daytype-btn active" data-daytype="weekday">平日</button>
+          <button type="button" class="daytype-btn modal-daytype-btn" data-daytype="holiday">土休日</button>
+        </div>
+        <span id="modal-base-time" style="font-size:11px; font-weight:800; color:#334155;">基準時刻: 14:00</span>
+      </div>
+
+      <div class="modal-body">
+        <div class="modal-notice">
+          ※表示は標準的な運転間隔に基づく目安です。試合当日・リアルタイムの正確な時刻や遅延は公式情報をご確認ください。
+        </div>
+        <table class="tt-table" aria-label="時間帯別時刻表">
+          <tbody id="modal-table-body"></tbody>
+        </table>
+      </div>
+
+      <div class="modal-footer">
+        <a id="modal-official-link" class="btn-official-link" href="#" target="_blank" rel="noopener noreferrer">公式時刻表を開く ↗</a>
+        <button id="btn-modal-close-foot" class="btn-header" style="background:#0f172a; border-color:#0f172a;" type="button">閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      // ==================== 1. データ定義 ====================
+      const baseData = {
+        home: {
+          id: 'home',
+          badge: 'H',
+          shortTitle: 'ホーム：開成学園',
+          title: 'ホーム：開成学園',
+          nearestStationId: 'nishinippori',
+          nearestStationName: '西日暮里駅',
+          address: '荒川区西日暮里4-2-4',
+          station: '西日暮里駅（JR山手線 JY・京浜東北線 JK・東京メトロ千代田線 C・日暮里・舎人ライナー）',
+          bus: '東43（西日暮里周辺〜御茶ノ水〜東京駅）',
+          notes: '審判はホームに常駐。打席はテニスコート（未定）。満塁にするか、ホームを踏んで1点を取れば攻撃側の勝利。',
+          x: 725,
+          y: 110
+        },
+        first: {
+          id: 'first',
+          badge: '1B',
+          shortTitle: '1塁：青山霊園 正門前',
+          title: '1塁：青山霊園 正門前',
+          nearestStationId: 'gaienmae',
+          nearestStationName: '外苑前駅',
+          address: '港区南青山2-32-2（霊園北東側の正門前・管理所前）',
+          station: '外苑前駅（銀座線 G・徒歩5分）、青山一丁目駅（銀座線 G・半蔵門線 Z・大江戸線 E）',
+          bus: '品97（新宿駅西口〜青山霊園前〜品川駅港南口）',
+          notes: '創立者・佐野鼎の墓所は園内B区1-イ1-7。塁は霊園北東側の正門前（管理所前）とし、園内への立入りは禁止。',
+          x: 390,
+          y: 600
+        },
+        second: {
+          id: 'second',
+          badge: '2B',
+          shortTitle: '2塁：品川（高浜運河沿い）',
+          title: '2塁：品川（高浜運河沿い）',
+          nearestStationId: 'shinagawa',
+          nearestStationName: '品川駅',
+          address: '品川駅港南口〜高浜運河沿いの地点（候補・下見で確定）',
+          station: '品川駅（JR山手線 JY・京浜東北線 JK・東海道線など）',
+          bus: '品97（港南口）、反96（高輪口〜六本木）',
+          notes: '佐野鼎も乗った咸臨丸が1860年に品川沖から出帆した場所。記念碑がないため高浜運河沿いを候補とし下見により確定する。',
+          x: 645,
+          y: 850
+        },
+        third: {
+          id: 'third',
+          badge: '3B',
+          shortTitle: '3塁：淡路公園',
+          title: '3塁：淡路公園「開成學園発祥の地」',
+          nearestStationId: 'awajicho',
+          nearestStationName: '淡路町・新御茶ノ水・小川町駅',
+          address: '千代田区神田淡路町2-107（「開成學園発祥の地」石碑前）',
+          station: '淡路町駅（丸ノ内線 M・徒歩4分）、新御茶ノ水駅（千代田線 C・徒歩4分）、小川町駅（新宿線 S）',
+          bus: '茶51（駒込〜御茶ノ水〜秋葉原）、東43（西日暮里〜御茶ノ水〜東京）',
+          notes: '共立学校（開成）発祥の地。公園北側の植込みにある「開成學園発祥の地」の石碑前を塁とする。到達後は自撮り写真を審判へ送信。',
+          x: 735,
+          y: 385
+        }
+      };
+
+      // 路線・バス定義（標準運転間隔・始発・終電・公式URL付き）
+      const linesConfig = [
+        // JR
+        { id: 'yamanote', code: 'JY', name: '山手線', color: '#80c241', cat: 'jr', dir: '外回り / 内回り', offset: 1, officialUrl: 'https://www.jreast-timetable.jp/',
+          weekday: { first: '04:30', last: '00:55', peak: 3, day: 4 }, holiday: { first: '04:30', last: '00:55', peak: 4, day: 4 } },
+        { id: 'keihin', code: 'JK', name: '京浜東北線', color: '#00b2e5', cat: 'jr', dir: '大宮方面 / 横浜方面', offset: 2, officialUrl: 'https://www.jreast-timetable.jp/',
+          weekday: { first: '04:32', last: '00:45', peak: 4, day: 5 }, holiday: { first: '04:35', last: '00:40', peak: 5, day: 5 } },
+        // 東京メトロ（全9路線）
+        { id: 'ginza', code: 'G', name: '銀座線', color: '#ff9500', cat: 'metro', dir: '浅草方面 / 渋谷方面', offset: 0, officialUrl: 'https://www.tokyometro.jp/station/index.html',
+          weekday: { first: '05:00', last: '00:15', peak: 2, day: 5 }, holiday: { first: '05:00', last: '00:15', peak: 4, day: 5 } },
+        { id: 'marunouchi', code: 'M', name: '丸ノ内線', color: '#f62e36', cat: 'metro', dir: '池袋方面 / 荻窪方面', offset: 1, officialUrl: 'https://www.tokyometro.jp/station/index.html',
+          weekday: { first: '05:00', last: '00:18', peak: 2, day: 5 }, holiday: { first: '05:00', last: '00:15', peak: 4, day: 5 } },
+        { id: 'hibiya', code: 'H', name: '日比谷線', color: '#94a3b8', cat: 'metro', dir: '北千住方面 / 中目黒方面', offset: 2, officialUrl: 'https://www.tokyometro.jp/station/index.html',
+          weekday: { first: '05:00', last: '00:10', peak: 3, day: 5 }, holiday: { first: '05:00', last: '00:10', peak: 5, day: 5 } },
+        { id: 'tozai', code: 'T', name: '東西線', color: '#009bbf', cat: 'metro', dir: '中野方面 / 西船橋方面', offset: 3, officialUrl: 'https://www.tokyometro.jp/station/index.html',
+          weekday: { first: '05:00', last: '00:15', peak: 3, day: 5 }, holiday: { first: '05:00', last: '00:10', peak: 5, day: 5 } },
+        { id: 'chiyoda', code: 'C', name: '千代田線', color: '#00bb85', cat: 'metro', dir: '綾瀬方面 / 代々木上原方面', offset: 1, officialUrl: 'https://www.tokyometro.jp/station/index.html',
+          weekday: { first: '05:00', last: '00:12', peak: 3, day: 5 }, holiday: { first: '05:00', last: '00:10', peak: 5, day: 5 } },
+        { id: 'yurakucho', code: 'Y', name: '有楽町線', color: '#c1a470', cat: 'metro', dir: '和光市方面 / 新木場方面', offset: 2, officialUrl: 'https://www.tokyometro.jp/station/index.html',
+          weekday: { first: '05:02', last: '00:10', peak: 4, day: 6 }, holiday: { first: '05:02', last: '00:08', peak: 5, day: 6 } },
+        { id: 'hanzomon', code: 'Z', name: '半蔵門線', color: '#8f76d6', cat: 'metro', dir: '押上方面 / 渋谷方面', offset: 0, officialUrl: 'https://www.tokyometro.jp/station/index.html',
+          weekday: { first: '05:00', last: '00:15', peak: 3, day: 5 }, holiday: { first: '05:00', last: '00:12', peak: 5, day: 5 } },
+        { id: 'namboku', code: 'N', name: '南北線', color: '#00ac9b', cat: 'metro', dir: '赤羽岩淵方面 / 目黒方面', offset: 4, officialUrl: 'https://www.tokyometro.jp/station/index.html',
+          weekday: { first: '05:05', last: '00:08', peak: 4, day: 6 }, holiday: { first: '05:05', last: '00:05', peak: 6, day: 6 } },
+        { id: 'fukutoshin', code: 'F', name: '副都心線', color: '#9c5e31', cat: 'metro', dir: '和光市方面 / 渋谷方面', offset: 3, officialUrl: 'https://www.tokyometro.jp/station/index.html',
+          weekday: { first: '05:02', last: '00:12', peak: 4, day: 6 }, holiday: { first: '05:02', last: '00:10', peak: 5, day: 6 } },
+        // 都営地下鉄（全4路線）
+        { id: 'asakusa', code: 'A', name: '浅草線', color: '#e85298', cat: 'toei', dir: '押上方面 / 西馬込方面', offset: 2, officialUrl: 'https://www.kotsu.metro.tokyo.jp/subway/timetable/',
+          weekday: { first: '05:00', last: '00:10', peak: 4, day: 5 }, holiday: { first: '05:00', last: '00:08', peak: 5, day: 6 } },
+        { id: 'mita', code: 'I', name: '三田線', color: '#0079c2', cat: 'toei', dir: '西高島平方面 / 目黒方面', offset: 1, officialUrl: 'https://www.kotsu.metro.tokyo.jp/subway/timetable/',
+          weekday: { first: '05:00', last: '00:08', peak: 4, day: 6 }, holiday: { first: '05:00', last: '00:05', peak: 6, day: 6 } },
+        { id: 'shinjuku', code: 'S', name: '新宿線', color: '#6cbb5a', cat: 'toei', dir: '本八幡方面 / 新宿方面', offset: 3, officialUrl: 'https://www.kotsu.metro.tokyo.jp/subway/timetable/',
+          weekday: { first: '05:00', last: '00:12', peak: 4, day: 6 }, holiday: { first: '05:00', last: '00:10', peak: 6, day: 6 } },
+        { id: 'oedo', code: 'E', name: '大江戸線', color: '#b6007a', cat: 'toei', dir: '六本木方面 / 飯田橋方面', offset: 0, officialUrl: 'https://www.kotsu.metro.tokyo.jp/subway/timetable/',
+          weekday: { first: '05:00', last: '00:15', peak: 4, day: 6 }, holiday: { first: '05:00', last: '00:12', peak: 6, day: 6 } },
+        // 主要都営バス（7系統）
+        { id: 'bus_shina97', code: '品97', name: '都営バス 品97', color: '#ea580c', cat: 'bus', dir: '品川駅港南口方面 / 新宿駅西口方面', offset: 4, officialUrl: 'https://tobus.jp/blsys/navi',
+          weekday: { first: '06:00', last: '22:30', peak: 10, day: 15 }, holiday: { first: '06:30', last: '22:00', peak: 15, day: 15 } },
+        { id: 'bus_higashi43', code: '東43', name: '都営バス 東43', color: '#2563eb', cat: 'bus', dir: '東京駅丸の内北口方面 / 荒川土手方面', offset: 2, officialUrl: 'https://tobus.jp/blsys/navi',
+          weekday: { first: '05:45', last: '22:40', peak: 8, day: 12 }, holiday: { first: '06:15', last: '22:15', peak: 12, day: 15 } },
+        { id: 'bus_cha51', code: '茶51', name: '都営バス 茶51', color: '#0d9488', cat: 'bus', dir: '秋葉原駅前方面 / 駒込駅南口方面', offset: 5, officialUrl: 'https://tobus.jp/blsys/navi',
+          weekday: { first: '06:10', last: '22:10', peak: 12, day: 15 }, holiday: { first: '06:30', last: '21:45', peak: 15, day: 20 } },
+        { id: 'bus_to01', code: '都01', name: '都営バス 都01', color: '#7c3aed', cat: 'bus', dir: '新橋駅前方面 / 渋谷駅前方面', offset: 1, officialUrl: 'https://tobus.jp/blsys/navi',
+          weekday: { first: '06:00', last: '23:10', peak: 5, day: 8 }, holiday: { first: '06:15', last: '22:50', peak: 8, day: 10 } },
+        { id: 'bus_to02', code: '都02', name: '都営バス 都02', color: '#16a34a', cat: 'bus', dir: '錦糸町駅前方面 / 大塚駅前方面', offset: 3, officialUrl: 'https://tobus.jp/blsys/navi',
+          weekday: { first: '05:50', last: '23:00', peak: 6, day: 10 }, holiday: { first: '06:10', last: '22:30', peak: 10, day: 12 } },
+        { id: 'bus_kuro77', code: '黒77', name: '都営バス 黒77', color: '#b45309', cat: 'bus', dir: '千駄ケ谷駅前方面 / 目黒駅前方面', offset: 6, officialUrl: 'https://tobus.jp/blsys/navi',
+          weekday: { first: '06:20', last: '22:10', peak: 15, day: 20 }, holiday: { first: '06:45', last: '21:50', peak: 20, day: 20 } },
+        { id: 'bus_tan96', code: '反96', name: '都営バス 反96', color: '#db2777', cat: 'bus', dir: '六本木ヒルズ方面 / 五反田駅前方面', offset: 5, officialUrl: 'https://tobus.jp/blsys/navi',
+          weekday: { first: '06:15', last: '22:30', peak: 12, day: 15 }, holiday: { first: '06:40', last: '22:00', peak: 15, day: 20 } }
+      ];
+
+      // 主要乗り換え駅27拠点
+      const stationsData = [
+        { id: 'nishinippori', name: '西日暮里', x: 725, y: 110, lx: -12, ly: 4, anchor: 'end', lines: ['yamanote', 'keihin', 'chiyoda'], buses: ['bus_higashi43'], transfer: 'JR・千代田線・日暮里舎人ライナーの乗換は改札外連絡。ホーム（開成学園）最寄り。', base: 'ホーム：開成学園（徒歩1分・正門前）', baseTag: 'ホーム最寄り' },
+        { id: 'nippori', name: '日暮里', x: 775, y: 155, lx: 11, ly: 4, anchor: 'start', lines: ['yamanote', 'keihin'], buses: [], transfer: 'JR各線と京成線・日暮里舎人ライナーが接続。西日暮里の隣駅。', base: '', baseTag: '' },
+        { id: 'ueno', name: '上野', x: 830, y: 215, lx: 12, ly: 4, anchor: 'start', lines: ['yamanote', 'keihin', 'ginza', 'hibiya'], buses: [], transfer: 'JR各線・銀座線・日比谷線は改札外乗換（地下連絡通路）。広大なため歩行距離に注意。', base: '', baseTag: '' },
+        { id: 'okachimachi', name: '御徒町・上野広小路', short: '上野御徒町', x: 810, y: 280, lx: 12, ly: 4, anchor: 'start', lines: ['yamanote', 'ginza', 'hibiya', 'oedo'], buses: ['bus_to02'], transfer: '都営大江戸線（上野御徒町）と銀座線（上野広小路）・日比谷線（仲御徒町）が地下連絡。', base: '', baseTag: '' },
+        { id: 'ikebukuro', name: '池袋', x: 340, y: 145, lx: -12, ly: -6, anchor: 'end', lines: ['yamanote', 'marunouchi', 'yurakucho', 'fukutoshin'], buses: [], transfer: 'JR・メトロ3路線が接続する大型ターミナル。丸ノ内線と有楽町線・副都心線は改札外移動が必要。', base: '', baseTag: '' },
+        { id: 'ochanomizu', name: '御茶ノ水', x: 710, y: 350, lx: -10, ly: -10, anchor: 'end', lines: ['marunouchi'], buses: ['bus_cha51', 'bus_higashi43'], transfer: '丸ノ内線御茶ノ水駅は神田川沿い。淡路町・新御茶ノ水エリアとは徒歩圏内。', base: '3塁：淡路公園（徒歩5〜6分）', baseTag: '3塁近く' },
+        { id: 'awajicho', name: '淡路町・新御茶ノ水・小川町', short: '淡路町/新御茶ノ水/小川町', x: 735, y: 385, lx: 14, ly: -10, anchor: 'start', lines: ['marunouchi', 'chiyoda', 'shinjuku'], buses: ['bus_cha51', 'bus_higashi43'], transfer: '丸ノ内線（淡路町）・千代田線（新御茶ノ水）・都営新宿線（小川町）が地下連絡通路で一体接続。改札外乗換。', base: '3塁：淡路公園（徒歩4分・石碑前）', baseTag: '3塁最寄り' },
+        { id: 'iidabashi', name: '飯田橋', x: 520, y: 355, lx: -11, ly: -3, anchor: 'end', lines: ['tozai', 'yurakucho', 'namboku', 'oedo'], buses: [], transfer: 'メトロ3路線（東西・有楽町・南北）と都営大江戸線が交差。東西線〜大江戸線は連絡距離やや長め。', base: '', baseTag: '' },
+        { id: 'kudanshita', name: '九段下', x: 605, y: 390, lx: -11, ly: -2, anchor: 'end', lines: ['tozai', 'hanzomon', 'shinjuku'], buses: [], transfer: '半蔵門線と都営新宿線は同じホーム向かい合わせの箇所あり。東西線は連絡通路経由。', base: '', baseTag: '' },
+        { id: 'jimbocho', name: '神保町', x: 675, y: 375, lx: 0, ly: -12, anchor: 'middle', lines: ['hanzomon', 'mita', 'shinjuku'], buses: [], transfer: 'メトロ半蔵門線と都営2路線（三田・新宿）が接続。3塁（淡路公園）から西へ徒歩約10分。', base: '', baseTag: '' },
+        { id: 'ichigaya', name: '市ケ谷', x: 495, y: 435, lx: -11, ly: 4, anchor: 'end', lines: ['yurakucho', 'namboku', 'shinjuku'], buses: [], transfer: 'メトロ有楽町線・南北線と都営新宿線が接続。お堀沿いの出口から各方面へアクセス可。', base: '', baseTag: '' },
+        { id: 'otemachi', name: '大手町', x: 725, y: 460, lx: -12, ly: -2, anchor: 'end', lines: ['marunouchi', 'tozai', 'chiyoda', 'hanzomon', 'mita'], buses: [], transfer: '日本最大級の5路線乗換駅。改札内・外が非常に広いため、路線ごとの出口位置を事前確認推奨。', base: '', baseTag: '' },
+        { id: 'tokyo', name: '東京', x: 830, y: 495, lx: 12, ly: 5, anchor: 'start', lines: ['yamanote', 'keihin', 'marunouchi'], buses: ['bus_higashi43'], transfer: 'JR各線と丸ノ内線（地下）が接続。丸ノ内線からは大手町駅まで地下通路で徒歩移動可能。', base: '', baseTag: '' },
+        { id: 'ginza', name: '銀座', x: 785, y: 570, lx: 12, ly: 4, anchor: 'start', lines: ['ginza', 'marunouchi', 'hibiya'], buses: [], transfer: '銀座線・丸ノ内線・日比谷線の3路線が地下で接続。有楽町駅・日比谷駅とも地下通路で直結。', base: '', baseTag: '' },
+        { id: 'kasumigaseki', name: '霞ケ関', x: 660, y: 580, lx: 0, ly: 17, anchor: 'middle', lines: ['marunouchi', 'hibiya', 'chiyoda'], buses: [], transfer: '丸ノ内線・日比谷線・千代田線が交差。各線間の連絡通路がやや長いため余裕を持って移動。', base: '', baseTag: '' },
+        { id: 'akasakamitsuke', name: '赤坂見附・永田町', short: '赤坂見附/永田町', x: 560, y: 555, lx: 0, ly: -12, anchor: 'middle', lines: ['ginza', 'marunouchi', 'yurakucho', 'hanzomon', 'namboku'], buses: [], transfer: '改札内連絡で5路線乗換可能。銀座線・丸ノ内線は赤坂見附で同一ホーム乗換ができて便利。', base: '', baseTag: '' },
+        { id: 'tameikesanno', name: '溜池山王・国会議事堂前', short: '溜池山王/国会議事堂前', x: 560, y: 615, lx: 0, ly: 18, anchor: 'middle', lines: ['ginza', 'namboku', 'marunouchi', 'chiyoda'], buses: ['bus_to01'], transfer: '改札内で4路線が連絡する巨大乗換駅。千代田線（国会議事堂前）から銀座線（溜池山王）へ徒歩数分。', base: '', baseTag: '' },
+        { id: 'omotesando', name: '表参道', x: 350, y: 620, lx: -10, ly: -10, anchor: 'end', lines: ['ginza', 'chiyoda', 'hanzomon'], buses: [], transfer: '銀座線と半蔵門線は同一ホーム乗換。千代田線へは階段を下りた連絡通路経由。', base: '', baseTag: '' },
+        { id: 'gaienmae', name: '外苑前', x: 390, y: 600, lx: 0, ly: -16, anchor: 'middle', lines: ['ginza'], buses: ['bus_shina97'], transfer: '銀座線単独駅だが1塁（青山霊園正門前）の最寄り駅。出口1a・1b方面が近い。', base: '1塁：青山霊園正門前（徒歩5分）', baseTag: '1塁最寄り' },
+        { id: 'aoyama1', name: '青山一丁目', x: 440, y: 570, lx: 0, ly: -13, anchor: 'middle', lines: ['ginza', 'hanzomon', 'oedo'], buses: ['bus_shina97', 'bus_kuro77'], transfer: '銀座線・半蔵門線・大江戸線が交差。1塁（青山霊園）や品97バス停へもすぐ。', base: '1塁：青山霊園（徒歩約7分）', baseTag: '1塁近く' },
+        { id: 'shibuya', name: '渋谷', x: 285, y: 660, lx: -12, ly: 10, anchor: 'end', lines: ['yamanote', 'ginza', 'hanzomon', 'fukutoshin'], buses: ['bus_to01'], transfer: 'JR・メトロ3路線が接続。副都心線・半蔵門線は地下深く、銀座線は地上高架側のため移動時間に注意。', base: '', baseTag: '' },
+        { id: 'shinjuku', name: '新宿', x: 245, y: 450, lx: -12, ly: 4, anchor: 'end', lines: ['yamanote', 'marunouchi', 'shinjuku', 'oedo'], buses: ['bus_shina97'], transfer: '世界最大級のターミナル。丸ノ内線・都営新宿線・大江戸線への乗換は地下通路案内を必ず確認。', base: '', baseTag: '' },
+        { id: 'roppongi', name: '六本木', x: 470, y: 675, lx: -12, ly: 4, anchor: 'end', lines: ['hibiya', 'oedo'], buses: ['bus_to01', 'bus_tan96', 'bus_kuro77'], transfer: '日比谷線と都営大江戸線が接続。大江戸線ホームは地下深く、改札までエスカレーターで数分かかる。', base: '', baseTag: '' },
+        { id: 'daimon', name: '大門・浜松町', short: '大門/浜松町', x: 750, y: 690, lx: 12, ly: 4, anchor: 'start', lines: ['yamanote', 'keihin', 'asakusa', 'oedo'], buses: [], transfer: 'JR（浜松町）と都営浅草線・大江戸線（大門）が近接。東京モノレールとも接続。', base: '', baseTag: '' },
+        { id: 'mita', name: '三田・田町', short: '三田/田町', x: 675, y: 760, lx: 12, ly: 4, anchor: 'start', lines: ['yamanote', 'keihin', 'asakusa', 'mita'], buses: [], transfer: 'JR（田町）と都営浅草線・三田線（三田）が地下・ペデストリアンデッキで接続。品川の1つ北側。', base: '', baseTag: '' },
+        { id: 'shirokanetakanawa', name: '白金高輪', x: 485, y: 740, lx: -12, ly: 4, anchor: 'end', lines: ['namboku', 'mita'], buses: [], transfer: '東京メトロ南北線と都営三田線の同一ホーム乗換駅。2塁（品川）方面へのバス連絡も近い。', base: '', baseTag: '' },
+        { id: 'meguro', name: '目黒', x: 420, y: 805, lx: -12, ly: 5, anchor: 'end', lines: ['yamanote', 'namboku', 'mita'], buses: ['bus_kuro77'], transfer: 'JR山手線と南北線・三田線（共用ホーム）が接続。東急目黒線へ直通運転あり。', base: '', baseTag: '' },
+        { id: 'shinagawa', name: '品川', x: 645, y: 850, lx: 14, ly: 6, anchor: 'start', lines: ['yamanote', 'keihin'], buses: ['bus_shina97', 'bus_tan96'], transfer: 'JR各線・東海道新幹線・京急線が接続。2塁（高浜運河沿い）は港南口から徒歩圏内。', base: '2塁：高浜運河沿い（港南口から徒歩）', baseTag: '2塁最寄り' }
+      ];
+
+      // ==================== 2. アプリ状態 ====================
+      let selectedBaseId = 'home';
+      let selectedStationId = 'nishinippori';
+      let activeLineId = null;
+      let dayType = 'weekday'; // 'weekday' | 'holiday'
+      let modalLineId = null;
+
+      // 現在時刻を初期値にセット（HH:MM形式）
+      function getCurrentHHMM() {
+        const now = new Date();
+        const h = String(now.getHours()).padStart(2, '0');
+        const m = String(now.getMinutes()).padStart(2, '0');
+        return `${h}:${m}`;
+      }
+
+      const simTimeInput = document.getElementById('sim-time-input');
+      if (simTimeInput) {
+        simTimeInput.value = getCurrentHHMM();
+      }
+
+      // 路線マップ高速検索
+      const lineMap = {};
+      linesConfig.forEach(l => { lineMap[l.id] = l; });
+
+      // ==================== 3. 時刻計算ヘルパー ====================
+      function timeToMinutes(hhmm) {
+        const parts = String(hhmm || '14:00').split(':');
+        const h = parseInt(parts[0], 10);
+        const m = parseInt(parts[1], 10);
+        if (isNaN(h) || isNaN(m)) return 14 * 60;
+        return h * 60 + m;
+      }
+
+      function minutesToHHMM(totalMin) {
+        const m = ((totalMin % 1440) + 1440) % 1440;
+        const hh = String(Math.floor(m / 60)).padStart(2, '0');
+        const mm = String(m % 60).padStart(2, '0');
+        return `${hh}:${mm}`;
+      }
+
+      // 指定路線・時間帯の標準発車分リストを生成（5時〜23時）
+      function getDeparturesForHour(line, hour, currentDayType) {
+        const sched = line[currentDayType] || line.weekday;
+        const isPeak = (hour >= 7 && hour <= 9) || (hour >= 17 && hour <= 20);
+        const interval = isPeak ? sched.peak : sched.day;
+        const mins = [];
+        for (let m = line.offset % interval; m < 60; m += interval) {
+          mins.push(m);
+        }
+        return mins;
+      }
+
+      // 基準時刻から次の発車予定3本を算出
+      function getNextDepartures(line, baseHHMM, currentDayType) {
+        const baseMin = timeToMinutes(baseHHMM);
+        const baseHour = Math.floor(baseMin / 60);
+        const results = [];
+
+        for (let h = baseHour; h <= 23 && results.length < 3; h++) {
+          if (h < 5) continue;
+          const mins = getDeparturesForHour(line, h, currentDayType);
+          mins.forEach(m => {
+            const depTotal = h * 60 + m;
+            if (depTotal >= baseMin && results.length < 3) {
+              results.push({
+                time: minutesToHHMM(depTotal),
+                diff: depTotal - baseMin
+              });
+            }
+          });
+        }
+        return results;
+      }
+
+      // ==================== 4. タブ切替（堅牢な実装） ====================
+      const tabButtons = document.querySelectorAll('.tab-btn');
+      const tabPanels = document.querySelectorAll('.tab-panel');
+
+      function switchTab(targetName) {
+        tabButtons.forEach(btn => {
+          const isMatch = btn.dataset.tab === targetName;
+          btn.classList.toggle('active', isMatch);
+          btn.setAttribute('aria-selected', isMatch ? 'true' : 'false');
+        });
+        tabPanels.forEach(panel => {
+          const isMatch = panel.id === `tab-panel-${targetName}`;
+          panel.classList.toggle('active', isMatch);
+        });
+      }
+
+      tabButtons.forEach(btn => {
+        btn.addEventListener('click', () => {
+          switchTab(btn.dataset.tab);
+        });
+      });
+
+      // ==================== 5. 塁（4拠点）パネル・ピン描画 ====================
+      const layerBases = document.getElementById('layer-bases');
+      const baseCardList = document.getElementById('base-card-list');
+      const pulseRing = document.getElementById('selected-pulse-ring');
+
+      function showPulseAt(x, y) {
+        if (!pulseRing) return;
+        pulseRing.style.display = 'block';
+        pulseRing.setAttribute('transform', `translate(${x}, ${y})`);
+      }
+
+      function renderBaseDetail(baseId) {
+        const b = baseData[baseId];
+        if (!b) return;
+        selectedBaseId = baseId;
+
+        document.getElementById('detail-badge').textContent = b.badge;
+        document.getElementById('detail-title').textContent = b.title;
+        document.getElementById('detail-address').textContent = b.address;
+        document.getElementById('detail-station').textContent = b.station;
+        document.getElementById('detail-bus').textContent = b.bus;
+        document.getElementById('detail-notes').textContent = b.notes;
+
+        const btnGoto = document.getElementById('btn-base-timetable');
+        if (btnGoto) {
+          btnGoto.textContent = `🕒 ${b.nearestStationName}の時刻表を見る`;
+        }
+
+        document.querySelectorAll('.base-quick-btn').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.base === baseId);
+        });
+        document.querySelectorAll('.base-list-item').forEach(item => {
+          item.classList.toggle('active', item.dataset.base === baseId);
+        });
+        document.querySelectorAll('.base-pin').forEach(pin => {
+          pin.classList.toggle('active', pin.dataset.base === baseId);
+        });
+
+        showPulseAt(b.x, b.y);
+      }
+
+      function initBases() {
+        const svgNS = 'http://www.w3.org/2000/svg';
+        Object.values(baseData).forEach(b => {
+          // SVGピン
+          const g = document.createElementNS(svgNS, 'g');
+          g.classList.add('base-pin');
+          g.setAttribute('data-base', b.id);
+          g.setAttribute('transform', `translate(${b.x}, ${b.y})`);
+
+          const diamond = document.createElementNS(svgNS, 'rect');
+          diamond.classList.add('base-pin-diamond');
+          diamond.setAttribute('x', '-14');
+          diamond.setAttribute('y', '-14');
+          diamond.setAttribute('width', '28');
+          diamond.setAttribute('height', '28');
+          diamond.setAttribute('rx', '5');
+          diamond.setAttribute('transform', 'rotate(45)');
+          diamond.setAttribute('fill', '#e11d48');
+          diamond.setAttribute('stroke', '#ffffff');
+          diamond.setAttribute('stroke-width', '3');
+
+          const text = document.createElementNS(svgNS, 'text');
+          text.setAttribute('y', '4.5');
+          text.setAttribute('text-anchor', 'middle');
+          text.setAttribute('font-size', '11');
+          text.setAttribute('font-weight', '900');
+          text.setAttribute('fill', '#ffffff');
+          text.textContent = b.badge;
+
+          g.appendChild(diamond);
+          g.appendChild(text);
+          g.addEventListener('click', (e) => {
+            e.stopPropagation();
+            renderBaseDetail(b.id);
+            switchTab('bases');
+          });
+          layerBases.appendChild(g);
+
+          // 右パネル一覧カード
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'base-list-item';
+          btn.dataset.base = b.id;
+          btn.innerHTML = `
+            <div class="base-list-left">
+              <div class="base-mini-badge">${b.badge}</div>
+              <div>
+                <div class="base-list-title">${b.shortTitle}</div>
+                <div class="base-list-sub">${b.address}</div>
+              </div>
+            </div>
+            <span style="font-size:11px; color:#94a3b8; font-weight:800;">›</span>
+          `;
+          btn.addEventListener('click', () => {
+            renderBaseDetail(b.id);
+          });
+          baseCardList.appendChild(btn);
+        });
+
+        document.querySelectorAll('.base-quick-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            renderBaseDetail(btn.dataset.base);
+          });
+        });
+
+        // 「最寄り駅の時刻表を見る」ボタン連携
+        const btnGotoTT = document.getElementById('btn-base-timetable');
+        if (btnGotoTT) {
+          btnGotoTT.addEventListener('click', () => {
+            const b = baseData[selectedBaseId];
+            if (b && b.nearestStationId) {
+              switchTab('stations');
+              selectStation(b.nearestStationId);
+            }
+          });
+        }
+      }
+
+      // ==================== 6. 乗り換え駅 & 時刻表描画 ====================
+      const layerStations = document.getElementById('layer-stations');
+      const stationListEl = document.getElementById('station-list');
+      const stationSearchInput = document.getElementById('station-search');
+      const ttCardListEl = document.getElementById('tt-card-list');
+
+      function renderTimetableCards(st) {
+        if (!ttCardListEl || !st) return;
+        const baseHHMM = simTimeInput ? simTimeInput.value || '14:00' : '14:00';
+        const allIds = [...st.lines, ...st.buses];
+        ttCardListEl.innerHTML = '';
+
+        allIds.forEach(lineId => {
+          const line = lineMap[lineId];
+          if (!line) return;
+          const sched = line[dayType] || line.weekday;
+          const nextList = getNextDepartures(line, baseHHMM, dayType);
+
+          let badgeHtml = '';
+          let timesText = '本日の運転は終了しました（目安）';
+          if (nextList.length > 0) {
+            const firstDiff = nextList[0].diff;
+            badgeHtml = `<span class="tt-next-badge">${firstDiff === 0 ? 'まもなく発車' : `あと ${firstDiff} 分`}</span>`;
+            timesText = nextList.map(n => n.time).join(' / ');
+          } else {
+            badgeHtml = `<span class="tt-next-badge out">運転終了</span>`;
+          }
+
+          const card = document.createElement('div');
+          card.className = 'tt-card';
+          card.innerHTML = `
+            <div class="tt-card-top">
+              <div class="tt-line-info">
+                <span class="line-dot" style="background:${line.color}; width:${line.cat === 'bus' ? 'auto' : '20px'}; padding:${line.cat === 'bus' ? '0 5px' : '0'};">${line.code}</span>
+                <div style="min-width:0;">
+                  <div class="tt-line-name">${line.name}</div>
+                  <div class="tt-dir">${line.dir}</div>
+                </div>
+              </div>
+              ${badgeHtml}
+            </div>
+            <div class="tt-meta">
+              <span>始発 <strong>${sched.first}</strong></span>
+              <span>終電 <strong>${sched.last}</strong></span>
+              <span>ピーク約 <strong>${sched.peak}分</strong> / 日中約 <strong>${sched.day}分</strong></span>
+            </div>
+            <div class="tt-next-times">
+              <span class="tt-next-label">次の発車予定</span>
+              <span class="tt-times-list">${timesText}</span>
+            </div>
+            <div class="tt-card-actions">
+              <button type="button" class="btn-open-modal" data-modal-line="${line.id}">時間帯別時刻表を開く</button>
+              <a class="btn-official-link" href="${line.officialUrl}" target="_blank" rel="noopener noreferrer">公式 ↗</a>
+            </div>
+          `;
+          card.querySelector('.btn-open-modal').addEventListener('click', () => {
+            openTimetableModal(st.id, line.id);
+          });
+          ttCardListEl.appendChild(card);
+        });
+      }
+
+      function selectStation(stationId) {
+        const st = stationsData.find(s => s.id === stationId);
+        if (!st) return;
+        selectedStationId = st.id;
+
+        document.getElementById('st-detail-name').textContent = `${st.name} 駅`;
+        const nearPill = document.getElementById('st-detail-near');
+        if (st.baseTag) {
+          nearPill.textContent = st.baseTag;
+          nearPill.classList.add('show');
+        } else {
+          nearPill.classList.remove('show');
+        }
+
+        document.getElementById('st-detail-body').classList.add('show');
+
+        // 接続路線バッジ
+        const linesWrap = document.getElementById('st-detail-lines');
+        linesWrap.innerHTML = '';
+        st.lines.forEach(lid => {
+          const l = lineMap[lid];
+          if (!l) return;
+          const chip = document.createElement('span');
+          chip.className = 'line-chip';
+          chip.innerHTML = `<span class="line-dot" style="background:${l.color};">${l.code}</span>${l.name}`;
+          linesWrap.appendChild(chip);
+        });
+
+        // 接続都営バス
+        const busWrap = document.getElementById('st-detail-bus-wrap');
+        const busesEl = document.getElementById('st-detail-buses');
+        busesEl.innerHTML = '';
+        if (st.buses.length > 0) {
+          busWrap.style.display = 'block';
+          st.buses.forEach(bid => {
+            const b = lineMap[bid];
+            if (!b) return;
+            const chip = document.createElement('span');
+            chip.className = 'bus-chip';
+            chip.style.backgroundColor = b.color;
+            chip.textContent = `${b.code}`;
+            busesEl.appendChild(chip);
+          });
+        } else {
+          busWrap.style.display = 'none';
+        }
+
+        document.getElementById('st-detail-transfer').textContent = st.transfer;
+
+        const baseBox = document.getElementById('st-detail-base-box');
+        if (st.base) {
+          baseBox.textContent = `◆ 近接する塁：${st.base}`;
+          baseBox.classList.add('show');
+        } else {
+          baseBox.classList.remove('show');
+        }
+
+        // 時刻表・運転時刻カードを描画
+        renderTimetableCards(st);
+
+        // SVG・一覧ハイライト更新
+        document.querySelectorAll('.station-node').forEach(node => {
+          node.classList.toggle('active', node.dataset.station === st.id);
+        });
+        document.querySelectorAll('.station-list-item').forEach(item => {
+          item.classList.toggle('active', item.dataset.station === st.id);
+        });
+
+        showPulseAt(st.x, st.y);
+      }
+
+      function renderStationList(keyword = '') {
+        if (!stationListEl) return;
+        const q = keyword.trim().toLowerCase();
+        stationListEl.innerHTML = '';
+
+        stationsData.forEach(st => {
+          const lineNames = st.lines.map(id => (lineMap[id] ? lineMap[id].name : '')).join(' ');
+          const busNames = st.buses.map(id => (lineMap[id] ? lineMap[id].code : '')).join(' ');
+          const targetStr = `${st.name} ${lineNames} ${busNames}`.toLowerCase();
+          if (q && !targetStr.includes(q)) return;
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `station-list-item${st.id === selectedStationId ? ' active' : ''}`;
+          btn.dataset.station = st.id;
+
+          const dotsHtml = st.lines.map(lid => {
+            const l = lineMap[lid];
+            return l ? `<span class="st-mini-dot" style="background:${l.color};">${l.code}</span>` : '';
+          }).join('');
+
+          btn.innerHTML = `
+            <div>
+              <div class="st-list-name">
+                ${st.name}
+                ${st.baseTag ? `<span class="st-list-tag">${st.baseTag}</span>` : ''}
+              </div>
+              <div class="st-mini-dots">${dotsHtml}</div>
+            </div>
+            <span style="font-size:11px; color:#64748b; font-weight:800;">時刻表 ›</span>
+          `;
+          btn.addEventListener('click', () => {
+            selectStation(st.id);
+          });
+          stationListEl.appendChild(btn);
+        });
+      }
+
+      function initStations() {
+        const svgNS = 'http://www.w3.org/2000/svg';
+        stationsData.forEach(st => {
+          const g = document.createElementNS(svgNS, 'g');
+          g.classList.add('station-node');
+          g.setAttribute('data-station', st.id);
+          g.setAttribute('transform', `translate(${st.x}, ${st.y})`);
+
+          const outer = document.createElementNS(svgNS, 'circle');
+          outer.classList.add('outer');
+          outer.setAttribute('r', st.lines.length >= 3 ? '8' : '6');
+          outer.setAttribute('fill', '#ffffff');
+          outer.setAttribute('stroke', st.baseTag ? '#e11d48' : '#334155');
+          outer.setAttribute('stroke-width', st.baseTag ? '3' : '2');
+
+          const label = document.createElementNS(svgNS, 'text');
+          label.setAttribute('x', String(st.lx));
+          label.setAttribute('y', String(st.ly));
+          label.setAttribute('text-anchor', st.anchor);
+          label.setAttribute('font-size', st.lines.length >= 4 || st.baseTag ? '11.5' : '10');
+          label.setAttribute('font-weight', st.baseTag ? '900' : '700');
+          label.setAttribute('fill', st.baseTag ? '#be123c' : '#1e293b');
+          label.textContent = st.short || st.name;
+
+          g.appendChild(outer);
+          g.appendChild(label);
+          g.addEventListener('click', (e) => {
+            e.stopPropagation();
+            switchTab('stations');
+            selectStation(st.id);
+          });
+          layerStations.appendChild(g);
+        });
+
+        renderStationList();
+        if (stationSearchInput) {
+          stationSearchInput.addEventListener('input', () => {
+            renderStationList(stationSearchInput.value);
+          });
+        }
+      }
+
+      // 平日／土休日切替同期
+      function setDayType(nextType) {
+        dayType = nextType;
+        document.querySelectorAll('.daytype-btn').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.daytype === dayType);
+        });
+        const st = stationsData.find(s => s.id === selectedStationId);
+        if (st) renderTimetableCards(st);
+        if (modalLineId && timetableModal.classList.contains('open')) {
+          renderModalTable(selectedStationId, modalLineId);
+        }
+      }
+
+      document.querySelectorAll('.daytype-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          setDayType(btn.dataset.daytype);
+        });
+      });
+
+      // 基準時刻コントロール
+      if (simTimeInput) {
+        simTimeInput.addEventListener('input', () => {
+          const st = stationsData.find(s => s.id === selectedStationId);
+          if (st) renderTimetableCards(st);
+          if (modalLineId && timetableModal.classList.contains('open')) {
+            renderModalTable(selectedStationId, modalLineId);
+          }
+        });
+      }
+
+      const btnSetNow = document.getElementById('btn-set-now');
+      if (btnSetNow && simTimeInput) {
+        btnSetNow.addEventListener('click', () => {
+          simTimeInput.value = getCurrentHHMM();
+          const st = stationsData.find(s => s.id === selectedStationId);
+          if (st) renderTimetableCards(st);
+          if (modalLineId && timetableModal.classList.contains('open')) {
+            renderModalTable(selectedStationId, modalLineId);
+          }
+        });
+      }
+
+      // ==================== 7. 時間帯別時刻表モーダル ====================
+      const timetableModal = document.getElementById('timetable-modal');
+      const modalTableBody = document.getElementById('modal-table-body');
+
+      function renderModalTable(stationId, lineId) {
+        const st = stationsData.find(s => s.id === stationId);
+        const line = lineMap[lineId];
+        if (!st || !line) return;
+
+        const sched = line[dayType] || line.weekday;
+        const baseHHMM = simTimeInput ? simTimeInput.value || '14:00' : '14:00';
+        const baseMin = timeToMinutes(baseHHMM);
+        const currentHour = Math.floor(baseMin / 60);
+
+        const badgeEl = document.getElementById('modal-line-badge');
+        badgeEl.textContent = line.code;
+        badgeEl.style.backgroundColor = line.color;
+
+        document.getElementById('modal-title').textContent = `${st.name} 駅 — ${line.name}`;
+        document.getElementById('modal-sub').textContent = `${line.dir} ｜ 始発 ${sched.first} ／ 終電 ${sched.last}`;
+        document.getElementById('modal-base-time').textContent = `基準時刻: ${baseHHMM}（${dayType === 'weekday' ? '平日' : '土休日'}）`;
+        document.getElementById('modal-official-link').href = line.officialUrl;
+
+        modalTableBody.innerHTML = '';
+        let highlightedFirstNext = false;
+
+        for (let h = 5; h <= 23; h++) {
+          const mins = getDeparturesForHour(line, h, dayType);
+          const tr = document.createElement('tr');
+          if (h === currentHour) tr.classList.add('current-hour');
+
+          const th = document.createElement('th');
+          th.textContent = `${String(h).padStart(2, '0')}時`;
+
+          const td = document.createElement('td');
+          td.innerHTML = mins.map(m => {
+            const depTotal = h * 60 + m;
+            let cls = 'tt-min-item';
+            if (!highlightedFirstNext && depTotal >= baseMin) {
+              cls += ' next-dep';
+              highlightedFirstNext = true;
+            }
+            return `<span class="${cls}">${String(m).padStart(2, '0')}</span>`;
+          }).join('');
+
+          tr.appendChild(th);
+          tr.appendChild(td);
+          modalTableBody.appendChild(tr);
+        }
+      }
+
+      function openTimetableModal(stationId, lineId) {
+        modalLineId = lineId;
+        renderModalTable(stationId, lineId);
+        timetableModal.classList.add('open');
+      }
+
+      function closeTimetableModal() {
+        timetableModal.classList.remove('open');
+        modalLineId = null;
+      }
+
+      document.getElementById('btn-modal-close').addEventListener('click', closeTimetableModal);
+      document.getElementById('btn-modal-close-foot').addEventListener('click', closeTimetableModal);
+      timetableModal.addEventListener('click', (e) => {
+        if (e.target === timetableModal) closeTimetableModal();
+      });
+
+      // ==================== 8. 路線フィルター & ハイライト ====================
+      const activeToast = document.getElementById('active-toast');
+      const toastBadge = document.getElementById('toast-badge');
+      const toastText = document.getElementById('toast-text');
+
+      function applyLineHighlight(lineId) {
+        activeLineId = lineId;
+        const paths = document.querySelectorAll('.transit-line');
+        const filterBtns = document.querySelectorAll('.line-filter-btn');
+
+        if (!lineId) {
+          paths.forEach(p => p.classList.remove('dimmed', 'highlighted'));
+          filterBtns.forEach(b => b.classList.remove('selected', 'dimmed'));
+          activeToast.classList.remove('show');
+          return;
+        }
+
+        const line = lineMap[lineId];
+        paths.forEach(p => {
+          const isMatch = p.dataset.line === lineId;
+          p.classList.toggle('highlighted', isMatch);
+          p.classList.toggle('dimmed', !isMatch);
+        });
+        filterBtns.forEach(b => {
+          const isMatch = b.dataset.line === lineId;
+          b.classList.toggle('selected', isMatch);
+          b.classList.toggle('dimmed', !isMatch);
+        });
+
+        if (line) {
+          toastBadge.textContent = line.code;
+          toastBadge.style.backgroundColor = line.color;
+          toastText.textContent = `${line.name} を強調表示中`;
+          activeToast.classList.add('show');
+        }
+      }
+
+      function initFilters() {
+        const containers = {
+          jr: document.getElementById('badges-jr'),
+          metro: document.getElementById('badges-metro'),
+          toei: document.getElementById('badges-toei'),
+          bus: document.getElementById('badges-bus')
+        };
+
+        linesConfig.forEach(l => {
+          const container = containers[l.cat];
+          if (!container) return;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'line-filter-btn';
+          btn.dataset.line = l.id;
+          btn.innerHTML = `<span class="line-dot" style="background:${l.color}; width:${l.cat === 'bus' ? 'auto' : '18px'}; padding:${l.cat === 'bus' ? '0 5px' : '0'};">${l.code}</span>${l.name}`;
+          btn.addEventListener('click', () => {
+            applyLineHighlight(activeLineId === l.id ? null : l.id);
+          });
+          container.appendChild(btn);
+        });
+
+        // SVG路線クリックでハイライト
+        document.querySelectorAll('.transit-line').forEach(p => {
+          p.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const lid = p.dataset.line;
+            applyLineHighlight(activeLineId === lid ? null : lid);
+          });
+        });
+
+        // カテゴリON/OFF
+        document.querySelectorAll('.cat-toggle').forEach(chk => {
+          chk.addEventListener('change', () => {
+            const layer = document.getElementById(chk.dataset.layer);
+            if (layer) layer.classList.toggle('layer-hidden', !chk.checked);
+          });
+        });
+
+        document.getElementById('btn-clear-line').addEventListener('click', () => applyLineHighlight(null));
+        document.getElementById('btn-toast-clear').addEventListener('click', () => applyLineHighlight(null));
+
+        function resetAll() {
+          applyLineHighlight(null);
+          document.querySelectorAll('.cat-toggle').forEach(chk => {
+            chk.checked = true;
+            const layer = document.getElementById(chk.dataset.layer);
+            if (layer) layer.classList.remove('layer-hidden');
+          });
+          resetCamera();
+        }
+
+        document.getElementById('btn-reset-all').addEventListener('click', resetAll);
+        document.getElementById('btn-reset-filters').addEventListener('click', resetAll);
+      }
+
+      // ==================== 9. ズーム・パン制御 ====================
+      const mapViewport = document.getElementById('map-viewport');
+      const mapCamera = document.getElementById('map-camera');
+      let camScale = 1;
+      let camX = 0;
+      let camY = 0;
+      let isDragging = false;
+      let dragStartX = 0;
+      let dragStartY = 0;
+
+      function updateCamera() {
+        mapCamera.setAttribute('transform', `translate(${camX}, ${camY}) scale(${camScale})`);
+      }
+
+      function resetCamera() {
+        camScale = 1;
+        camX = 0;
+        camY = 0;
+        updateCamera();
+      }
+
+      document.getElementById('btn-zoom-in').addEventListener('click', () => {
+        camScale = Math.min(2.6, +(camScale + 0.2).toFixed(2));
+        updateCamera();
+      });
+
+      document.getElementById('btn-zoom-out').addEventListener('click', () => {
+        camScale = Math.max(0.6, +(camScale - 0.2).toFixed(2));
+        updateCamera();
+      });
+
+      document.getElementById('btn-zoom-reset').addEventListener('click', resetCamera);
+
+      mapViewport.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const delta = e.deltaY < 0 ? 0.15 : -0.15;
+        camScale = Math.max(0.6, Math.min(2.6, +(camScale + delta).toFixed(2)));
+        updateCamera();
+      }, { passive: false });
+
+      mapViewport.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('.base-pin') || e.target.closest('.station-node')) return;
+        isDragging = true;
+        dragStartX = e.clientX - camX;
+        dragStartY = e.clientY - camY;
+        mapViewport.setPointerCapture(e.pointerId);
+      });
+
+      mapViewport.addEventListener('pointermove', (e) => {
+        if (!isDragging) return;
+        camX = e.clientX - dragStartX;
+        camY = e.clientY - dragStartY;
+        updateCamera();
+      });
+
+      mapViewport.addEventListener('pointerup', () => {
+        isDragging = false;
+      });
+
+      // ==================== 10. 初期化 ====================
+      initBases();
+      initStations();
+      initFilters();
+      renderBaseDetail('home');
+      selectStation('nishinippori');
+      switchTab('bases');
+    });
+  </script>
+</body>
+</html>
